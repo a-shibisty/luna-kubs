@@ -1,6 +1,6 @@
 # Шаблон — ${MAIL_DOMAIN} подставляется entrypoint-скриптом (envsubst) при старте.
 
-myhostname = mail.${MAIL_DOMAIN}
+myhostname = ${MAIL_HOST}
 mydomain = ${MAIL_DOMAIN}
 myorigin = $mydomain
 
