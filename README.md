@@ -4,6 +4,9 @@ A backend platform for client applications. A developer registers an
 application in the dashboard and gets API keys with scopes; the
 application then uses Luna's services with those keys.
 
+**Документация на русском:** [возможности](docs/features.md) · [настройка](docs/setup.md) ·
+[работа с форками](docs/forks.md) · [оглавление](docs/README.md)
+
 | Service | What it does |
 | --- | --- |
 | [luna-dashboard](luna-dashboard) | The developer console: accounts, applications, API keys, and each application's users and their data. The only key authority; luna-auth asks it about every key (internal API, cached). |
@@ -70,13 +73,16 @@ You need Docker, Go 1.26 and gtr. Point the hosts at your machine
 ### The whole stack in Docker
 
 ```bash
-git clone --recurse-submodules https://github.com/shibisty/luna-kubs.git luna
+git clone --recurse-submodules https://github.com/a-shibisty/luna-kubs.git luna
 cd luna
 cp .env.example .env
 gtr install                                  # the workspace, for luna-cli
 cd luna-cli
 go run . key:generate --env ../.env --name AUTH_JWT_SECRET
 go run . key:generate --env ../.env --name LUNA_SERVICE_TOKEN
+go run . key:generate --env ../.env --name VAULT_DASHBOARD_TOKEN
+cd ../luna-vault
+go run . vault:new-master-key v1             # put it into .env as VAULT_MASTER_KEYS
 cd ..
 # set GITHUB_TOKEN in .env: gtr fetches packages through the GitHub API while building
 docker compose build
@@ -127,6 +133,8 @@ load balancers for the web and for mail, and webmail. DigitalOcean blocks
 outgoing SMTP from its machines until its support lifts the block.
 
 ## Committing across the repositories
+
+The fork's `push-all.sh` and `sync-forks.sh` are described in [docs/forks.md](docs/forks.md) (Russian).
 
 `repos.mjs` works on every submodule and this repository at once (Node 18+, no dependencies):
 

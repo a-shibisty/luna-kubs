@@ -4,18 +4,19 @@ Kustomize, in three parts:
 
 | Folder | |
 | --- | --- |
-| `base/` | what every cluster runs: postgres (StatefulSet), luna-dashboard, luna-auth, luna-pages, luna-files and luna-forms (migrations in an init container), NetworkPolicy, namespace `luna` |
+| `base/` | what every cluster runs: postgres (StatefulSet), luna-dashboard, luna-auth, luna-pages, luna-files, luna-forms and luna-vault (migrations in an init container), NetworkPolicy, namespace `luna` |
 | `local/` | minikube: images loaded from docker compose, nginx with a self-signed certificate |
 | `do/` | DigitalOcean Kubernetes: images from DigitalOcean Container Registry, Let's Encrypt certificates (cert-manager), load balancers, mail and webmail |
 
 | Workload | Image | Notes |
 | --- | --- | --- |
-| `postgres` (StatefulSet) | `luna-postgres:18` | TLS, creates `auth_db`, `dashboard`, `pages_db`, `files_db` and `forms_db` on first start |
+| `postgres` (StatefulSet) | `luna-postgres:18` | TLS, creates `auth_db`, `dashboard`, `pages_db`, `files_db`, `forms_db` and `vault_db` on first start |
 | `luna-dashboard` | `luna-dashboard` | init container `migrate`, then the server on 8080 |
 | `luna-auth` | `luna-auth` | init container `migrate`, then the server on 8080 |
 | `luna-pages` | `luna-pages` | init container `migrate`, then the server on 8080 |
 | `luna-files` | `luna-files` | init container `migrate`, then the server on 8080; the bytes in Spaces (`do/`) or on a 2 GiB volume (`local/`, `FILES_STORAGE=disk`) |
 | `luna-forms` | `luna-forms` | init container `migrate`, then the server on 8080; the sites' forms post to it, the files of submissions go to luna-files |
+| `luna-vault` | `luna-vault` | init container `migrate`, then the server on 8080; no public host, only the dashboard reaches it |
 | `luna-nginx` (LoadBalancer) | `luna-nginx` | 80 → 443; hides `/internal/` on every service host |
 | `luna-mail` (StatefulSet, LoadBalancer) | `luna-mail` | `do/` only: postfix + dovecot, 25 / 587 / 993 |
 | `roundcube` | `roundcube/roundcubemail` | `do/` only: webmail |
@@ -51,6 +52,7 @@ By hand, anywhere else:
 ```sh
 eval $(minikube docker-env) && docker compose build      # images inside minikube
 cp k8s/local/secrets.env.example k8s/local/secrets.env   # fill in (luna-cli key:generate)
+cp k8s/local/vault.env.example k8s/local/vault.env       # VAULT_MASTER_KEYS (in luna-vault: go run . vault:new-master-key v1)
 kubectl apply -k k8s/local
 kubectl -n luna get pods -w
 # hosts: the four *.luna.local names -> $(minikube ip)
@@ -71,6 +73,7 @@ records stay as they are.
 docker compose build
 doctl registry login
 k8s\do\push.bat <registry> 0.1.0   # the registry's name, e.g. lunaregistry
+k8s\do\push.bat <registry> 0.1.0 vault   # luna-vault is not in the default list
 doctl kubernetes cluster registry add <cluster>
 ```
 
@@ -89,12 +92,13 @@ kubectl apply -f https://github.com/cert-manager/cert-manager/releases/download/
 kubectl -n cert-manager wait --for=condition=Available deployment --all --timeout=300s
 ```
 
-**3. Settings and secrets** (all three files are git-ignored):
+**3. Settings and secrets** (all four files are git-ignored):
 
 ```sh
 cp k8s/do/settings.env.example k8s/do/settings.env           # hosts, Let's Encrypt email
 cp k8s/do/secrets.env.example  k8s/do/secrets.env            # passwords, service secrets
 cp k8s/do/cloudflare.env.example k8s/do/cloudflare.env       # Cloudflare API token for DNS-01
+cp k8s/do/vault.env.example  k8s/do/vault.env                # luna-vault's master key
 cd luna-cli
 go run . key:generate --env ../k8s/do/secrets.env --name AUTH_JWT_SECRET
 go run . key:generate --env ../k8s/do/secrets.env --name LUNA_SERVICE_TOKEN
@@ -104,7 +108,11 @@ go run . key:generate --env ../k8s/do/secrets.env --name DASHBOARD_DB_PASSWORD
 go run . key:generate --env ../k8s/do/secrets.env --name PAGES_DB_PASSWORD
 go run . key:generate --env ../k8s/do/secrets.env --name FILES_DB_PASSWORD
 go run . key:generate --env ../k8s/do/secrets.env --name FORMS_DB_PASSWORD
+go run . key:generate --env ../k8s/do/secrets.env --name VAULT_DB_PASSWORD
+go run . key:generate --env ../k8s/do/secrets.env --name VAULT_DASHBOARD_TOKEN
 go run . key:generate --env ../k8s/do/secrets.env --name MAIL_PASSWORD
+cd ../luna-vault
+go run . vault:new-master-key v1      # put it into k8s/do/vault.env as VAULT_MASTER_KEYS
 cd ..
 ```
 
