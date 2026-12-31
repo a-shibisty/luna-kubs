@@ -108,6 +108,10 @@ go run . key:generate --env ../k8s/do/secrets.env --name MAIL_PASSWORD
 cd ..
 ```
 
+The fork runs at `sasha.experthomecleaners.com`, a subdomain already, so its services take a prefix
+instead of one more level: `<service>-sasha.experthomecleaners.com` (`auth-sasha…`, `pages-sasha…`, `files-sasha…`,
+`forms-sasha…`). A certificate for `*.experthomecleaners.com` covers these names, not `auth.sasha…`.
+
 luna-files keeps the bytes in a Spaces bucket: create it (with the CDN on) in
 the same region, a Spaces access key, and put them into `settings.env`
 (`FILES_S3_*`, `FILES_PUBLIC_URL` = the CDN endpoint) and `secrets.env`

@@ -5,7 +5,9 @@ set -e
 : "${MAIL_USERNAME:?MAIL_USERNAME env var is required (e.g. noreply)}"
 : "${MAIL_PASSWORD:?MAIL_PASSWORD env var is required}"
 
-export MAIL_DOMAIN
+# The mail server's own name; k8s/do sets it (mail-sasha.…).
+: "${MAIL_HOST:=mail.${MAIL_DOMAIN}}"
+export MAIL_DOMAIN MAIL_HOST
 
 # TLS files: certbot's by default (compose), cert-manager's Secret in Kubernetes.
 : "${MAIL_TLS_CERT:=/etc/letsencrypt/live/${MAIL_DOMAIN}/fullchain.pem}"
@@ -30,7 +32,7 @@ CERT_DIR="/etc/letsencrypt/live/${MAIL_DOMAIN}"
 # fi
 
 # --- Подстановка домена в конфиги ---
-envsubst '${MAIL_DOMAIN} ${MAIL_TLS_CERT} ${MAIL_TLS_KEY}' < /etc/postfix/main.cf.template > /etc/postfix/main.cf
+envsubst '${MAIL_DOMAIN} ${MAIL_HOST} ${MAIL_TLS_CERT} ${MAIL_TLS_KEY}' < /etc/postfix/main.cf.template > /etc/postfix/main.cf
 envsubst '${MAIL_DOMAIN} ${MAIL_TLS_CERT} ${MAIL_TLS_KEY}' < /etc/dovecot/dovecot.conf.template > /etc/dovecot/dovecot.conf
 
 # --- Почтовый пользователь (dovecot passwd-file) ---
