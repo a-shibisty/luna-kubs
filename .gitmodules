@@ -1,24 +1,24 @@
 [submodule "luna-auth"]
 	path = luna-auth
-	url = https://github.com/shibisty/luna-auth.git
+	url = https://github.com/a-shibisty/luna-auth.git
 [submodule "luna-dashboard"]
 	path = luna-dashboard
-	url = https://github.com/shibisty/luna-dashboard.git
+	url = https://github.com/a-shibisty/luna-dashboard.git
 [submodule "luna-keys"]
 	path = luna-keys
-	url = https://github.com/shibisty/luna-keys.git
+	url = https://github.com/a-shibisty/luna-keys.git
 [submodule "luna-cli"]
 	path = luna-cli
-	url = https://github.com/shibisty/luna-cli.git
+	url = https://github.com/a-shibisty/luna-cli.git
 [submodule "luna-pages"]
 	path = luna-pages
-	url = https://github.com/shibisty/luna-pages.git
+	url = https://github.com/a-shibisty/luna-pages.git
 [submodule "luna-files"]
 	path = luna-files
-	url = https://github.com/shibisty/luna-files.git
+	url = https://github.com/a-shibisty/luna-files.git
 [submodule "luna-forms"]
 	path = luna-forms
-	url = https://github.com/shibisty/luna-forms.git
+	url = https://github.com/a-shibisty/luna-forms.git
 [submodule "luna-vault"]
 	path = luna-vault
-	url = https://github.com/shibisty/luna-vault.git
+	url = https://github.com/a-shibisty/luna-vault.git
