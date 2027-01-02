@@ -1,0 +1,79 @@
+# Runs the JavaScript of the scripts' Code nodes in isolation: QuickJS in
+# WebAssembly, a fresh engine per run, a hard limit of time and memory. No
+# database, nothing stored. Internal only: no nginx site.
+#
+# Fences around it, besides its own: the network policy gives it no way out
+# at all and lets only luna-scripts in; no service account token; a read-only
+# file system; CPU and memory limits (the worst case of memory is
+# SANDBOX_CONCURRENCY x SANDBOX_MAX_MEMORY, plus the engine itself). Two
+# replicas, so a pod that is killed is not an outage.
+apiVersion: v1
+kind: Service
+metadata:
+  name: luna-sandbox
+spec:
+  selector:
+    app: luna-sandbox
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: luna-sandbox
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: luna-sandbox
+  template:
+    metadata:
+      labels:
+        app: luna-sandbox
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: luna-sandbox
+          image: luna-sandbox:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          # Only what it needs: it is given none of the other services' addresses.
+          env:
+            - name: APP_NAME
+              value: luna-sandbox
+            - name: APP_URL
+              value: http://luna-sandbox:8080
+            - name: APP_ENV
+              valueFrom:
+                configMapKeyRef: {name: luna-config, key: APP_ENV, optional: true}
+            - name: SANDBOX_TOKENS
+              valueFrom:
+                secretKeyRef: {name: luna-secrets, key: SANDBOX_TOKEN}
+            - name: SANDBOX_CONCURRENCY
+              value: "4"
+            - name: SANDBOX_MAX_MEMORY
+              value: "128"
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: "2", memory: 1Gi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}

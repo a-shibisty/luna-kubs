@@ -22,31 +22,40 @@ resources:
 images:
   - name: luna-dashboard
     newName: registry.digitalocean.com/lunaregistry/luna
-    newTag: "dashboard-0.9.8"
+    newTag: "dashboard-0.10.0"
   - name: luna-auth
     newName: registry.digitalocean.com/lunaregistry/luna
-    newTag: "auth-0.2.0"
+    newTag: "auth-0.3.0"
   - name: luna-pages
     newName: registry.digitalocean.com/lunaregistry/luna
-    newTag: "pages-0.5.2"
+    newTag: "pages-0.6.0"
   - name: luna-files
     newName: registry.digitalocean.com/lunaregistry/luna
-    newTag: "files-0.1.0"
+    newTag: "files-0.2.0"
   - name: luna-forms
     newName: registry.digitalocean.com/lunaregistry/luna
-    newTag: "forms-0.1.0"
+    newTag: "forms-0.2.0"
   - name: luna-vault
     newName: registry.digitalocean.com/lunaregistry/luna
-    newTag: "vault-0.1.0"
+    newTag: "vault-0.2.0"
+  - name: luna-jobs
+    newName: registry.digitalocean.com/lunaregistry/luna
+    newTag: "jobs-0.1.0"
+  - name: luna-sandbox
+    newName: registry.digitalocean.com/lunaregistry/luna
+    newTag: "sandbox-0.1.0"
+  - name: luna-scripts
+    newName: registry.digitalocean.com/lunaregistry/luna
+    newTag: "scripts-0.1.0"
   - name: luna-nginx
     newName: registry.digitalocean.com/lunaregistry/luna
-    newTag: "nginx-0.1.1"
+    newTag: "nginx-0.1.2"
   - name: luna-postgres
     newName: registry.digitalocean.com/lunaregistry/luna
     newTag: "postgres-18"
   - name: luna-mail
     newName: registry.digitalocean.com/lunaregistry/luna
-    newTag: "mail-0.1.0"
+    newTag: "mail-0.2.0"
 
 configMapGenerator:
   - name: luna-config
@@ -67,6 +76,7 @@ configMapGenerator:
       - nginx/pages.conf.template
       - nginx/files.conf.template
       - nginx/forms.conf.template
+      - nginx/hooks.conf.template
       - nginx/webmail.conf.template
       - nginx/gtr.conf.template
   - name: roundcube-config
@@ -137,6 +147,26 @@ patches:
                     valueFrom:
                       configMapKeyRef: {name: luna-settings, key: AUTH_MAIL_FROM}
 
+  # luna-scripts' "Send email" nodes send through luna-mail's API (mail.yaml:
+  # luna-mail-api), from the mailbox of the script's project.
+  - target: {kind: Deployment, name: luna-scripts}
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: luna-scripts
+      spec:
+        template:
+          spec:
+            containers:
+              - name: luna-scripts
+                env:
+                  - name: LUNA_MAIL_URL
+                    value: http://luna-mail-api:8080
+                  - name: LUNA_MAIL_TOKEN
+                    valueFrom:
+                      secretKeyRef: {name: luna-secrets, key: MAIL_API_TOKEN, optional: true}
+
   # luna-files keeps the bytes in Spaces (settings.env, secrets.env).
   - target: {kind: Deployment, name: luna-files}
     patch: |-
@@ -181,6 +211,13 @@ patches:
                   - {name: GOOGLE_TAG_MANAGER_ID, valueFrom: {configMapKeyRef: {name: luna-settings, key: GOOGLE_TAG_MANAGER_ID, optional: true}}}
                   - {name: LEGAL_OPERATOR, valueFrom: {configMapKeyRef: {name: luna-settings, key: LEGAL_OPERATOR, optional: true}}}
                   - {name: LEGAL_EMAIL, valueFrom: {configMapKeyRef: {name: luna-settings, key: LEGAL_EMAIL, optional: true}}}
+                  # Messages: the projects' mail (mail.yaml: luna-mail-api).
+                  - {name: LUNA_MAIL_URL, value: "http://luna-mail-api:8080"}
+                  - {name: LUNA_MAIL_TOKEN, valueFrom: {secretKeyRef: {name: luna-secrets, key: MAIL_API_TOKEN, optional: true}}}
+                  # reCAPTCHA on the public forms: the site key and its kind (v3 / v2) in settings.env, the secret key in secrets.env. Without them: off.
+                  - {name: RECAPTCHA_SITE_KEY, valueFrom: {configMapKeyRef: {name: luna-settings, key: RECAPTCHA_SITE_KEY, optional: true}}}
+                  - {name: RECAPTCHA_VERSION, valueFrom: {configMapKeyRef: {name: luna-settings, key: RECAPTCHA_VERSION, optional: true}}}
+                  - {name: RECAPTCHA_SECRET_KEY, valueFrom: {secretKeyRef: {name: luna-secrets, key: RECAPTCHA_SECRET_KEY, optional: true}}}
 
 replacements:
   - source: {kind: ConfigMap, name: luna-settings, fieldPath: data.LETSENCRYPT_EMAIL}
@@ -254,4 +291,14 @@ replacements:
         fieldPaths:
           - spec.template.spec.containers.[name=luna-pages].env.[name=PAGES_FORMS_URL].value
           - spec.template.spec.initContainers.[name=migrate].env.[name=PAGES_FORMS_URL].value
+        options: {delimiter: "//", index: 1}
+  # luna-scripts: the host of the scripts' webhooks.
+  - source: {kind: ConfigMap, name: luna-settings, fieldPath: data.HOOKS_HOST}
+    targets:
+      - select: {kind: Certificate, name: luna-tls}
+        fieldPaths: [spec.dnsNames.8]
+      - select: {kind: Deployment, name: luna-scripts}
+        fieldPaths:
+          - spec.template.spec.containers.[name=luna-scripts].env.[name=SCRIPTS_PUBLIC_URL].value
+          - spec.template.spec.initContainers.[name=migrate].env.[name=SCRIPTS_PUBLIC_URL].value
         options: {delimiter: "//", index: 1}

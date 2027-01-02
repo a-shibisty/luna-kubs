@@ -12,7 +12,12 @@
 # FILES_STORAGE=s3 (Spaces) is set in .env. luna-forms keeps what visitors
 # send through the sites' forms; their files go to luna-files. luna-vault
 # keeps passwords and API keys encrypted: no public host, only the dashboard
-# calls it; its master keys come from VAULT_MASTER_KEYS in .env.
+# calls it; its master keys come from VAULT_MASTER_KEYS in .env. luna-jobs
+# keeps the queue of jobs (their order per developer, retries, cron) and
+# hands the due ones to the services that run them: no public host either.
+# luna-scripts keeps the scripts and interprets them (runs go through luna-jobs).
+# luna-sandbox runs the JavaScript of the scripts in isolation; it sits on a
+# network of its own without a way out, which only luna-scripts will join.
 
 x-app-build: &app-build
   context: .
@@ -48,6 +53,28 @@ x-dashboard-env: &dashboard-env
   # The Vault section calls luna-vault's internal API with its own token.
   LUNA_VAULT_URL: http://luna-vault:8080
   LUNA_VAULT_TOKEN: ${VAULT_DASHBOARD_TOKEN:?set VAULT_DASHBOARD_TOKEN in .env (luna-cli key:generate --name VAULT_DASHBOARD_TOKEN)}
+  # The Scripting section calls luna-scripts' internal API with its own token.
+  LUNA_SCRIPTS_URL: http://luna-scripts:8080
+  LUNA_SCRIPTS_TOKEN: ${SCRIPTS_DASHBOARD_TOKEN:?set SCRIPTS_DASHBOARD_TOKEN in .env (luna-cli key:generate --name SCRIPTS_DASHBOARD_TOKEN)}
+  # The "My queue" page reads the developer's jobs in luna-jobs with the
+  # dashboard's own token there.
+  LUNA_JOBS_URL: http://luna-jobs:8080
+  LUNA_JOBS_TOKEN: ${JOBS_DASHBOARD_TOKEN:?set JOBS_DASHBOARD_TOKEN in .env}
+  # Messages: the projects' mail, through the API of the mail service below.
+  LUNA_MAIL_URL: http://mail:8080
+  LUNA_MAIL_TOKEN: ${MAIL_API_TOKEN:-}
+  # reCAPTCHA on the log in, register and forgot password forms; empty: off.
+  RECAPTCHA_SITE_KEY: ${RECAPTCHA_SITE_KEY:-}
+  RECAPTCHA_SECRET_KEY: ${RECAPTCHA_SECRET_KEY:-}
+  RECAPTCHA_VERSION: ${RECAPTCHA_VERSION:-v3}
+  # The accessibility widget and the carbon badge on the dashboard's own pages
+  # (both on by default; see luna-dashboard/.env.example).
+  A11Y_WIDGET: ${A11Y_WIDGET:-on}
+  A11Y_REGION: ${A11Y_REGION:-us}
+  A11Y_COLOR: "${A11Y_COLOR:-#1976d2}"
+  A11Y_POSITION: ${A11Y_POSITION:-bottom_right}
+  A11Y_TOKEN: ${A11Y_TOKEN:-}
+  CO2_BADGE: ${CO2_BADGE:-on}
 
 x-auth-env: &auth-env
   APP_NAME: luna-auth
@@ -66,6 +93,9 @@ x-auth-env: &auth-env
   MAIL_USERNAME: ${AUTH_MAIL_USERNAME:-}
   MAIL_PASSWORD: ${AUTH_MAIL_PASSWORD:-}
   MAIL_FROM: ${AUTH_MAIL_FROM:-Luna <no-reply@luna.local>}
+  # luna-scripts is told of what happens (the events its scripts wait for).
+  LUNA_SCRIPTS_URL: http://luna-scripts:8080
+  LUNA_SCRIPTS_EVENTS_TOKEN: ${SCRIPTS_EVENTS_TOKEN:?set SCRIPTS_EVENTS_TOKEN in .env (luna-cli key:generate --name SCRIPTS_EVENTS_TOKEN)}
 
 x-pages-env: &pages-env
   APP_NAME: luna-pages
@@ -83,6 +113,9 @@ x-pages-env: &pages-env
   # Pages only for signed-in visitors: luna-auth checks the visitors' tokens.
   LUNA_AUTH_URL: http://luna-auth:8080
   LUNA_AUTH_TOKEN: ${LUNA_SERVICE_TOKEN:?set LUNA_SERVICE_TOKEN in .env}
+  # luna-scripts is told of published pages (the events its scripts wait for).
+  LUNA_SCRIPTS_URL: http://luna-scripts:8080
+  LUNA_SCRIPTS_EVENTS_TOKEN: ${SCRIPTS_EVENTS_TOKEN:?set SCRIPTS_EVENTS_TOKEN in .env (luna-cli key:generate --name SCRIPTS_EVENTS_TOKEN)}
 
 x-files-env: &files-env
   APP_NAME: luna-files
@@ -95,6 +128,9 @@ x-files-env: &files-env
   DATABASE_DSN: postgres://files_service:${FILES_DB_PASSWORD:-files_password}@postgres:5432/files_db?sslmode=require
   LUNA_DASHBOARD_URL: http://luna-dashboard:8080
   LUNA_DASHBOARD_TOKEN: ${LUNA_SERVICE_TOKEN:?set LUNA_SERVICE_TOKEN in .env}
+  # luna-scripts is told of new files (the events its scripts wait for).
+  LUNA_SCRIPTS_URL: http://luna-scripts:8080
+  LUNA_SCRIPTS_EVENTS_TOKEN: ${SCRIPTS_EVENTS_TOKEN:?set SCRIPTS_EVENTS_TOKEN in .env (luna-cli key:generate --name SCRIPTS_EVENTS_TOKEN)}
   # disk: the files-data volume, served at /blobs/ with signed links; s3:
   # DigitalOcean Spaces (FILES_S3_* and FILES_PUBLIC_URL in .env).
   FILES_STORAGE: ${FILES_STORAGE:-disk}
@@ -127,6 +163,9 @@ x-forms-env: &forms-env
   # The files of submissions: luna-files' internal API, the same token.
   LUNA_FILES_URL: http://luna-files:8080
   LUNA_FILES_TOKEN: ${LUNA_SERVICE_TOKEN}
+  # luna-scripts is told of what happens (the events its scripts wait for).
+  LUNA_SCRIPTS_URL: http://luna-scripts:8080
+  LUNA_SCRIPTS_EVENTS_TOKEN: ${SCRIPTS_EVENTS_TOKEN:?set SCRIPTS_EVENTS_TOKEN in .env (luna-cli key:generate --name SCRIPTS_EVENTS_TOKEN)}
 
 x-vault-env: &vault-env
   APP_NAME: luna-vault
@@ -140,6 +179,82 @@ x-vault-env: &vault-env
   VAULT_MASTER_KEYS: ${VAULT_MASTER_KEYS:?set VAULT_MASTER_KEYS in .env (in luna-vault, go run . vault:new-master-key v1)}
   VAULT_MASTER_KEY_ACTIVE: ${VAULT_MASTER_KEY_ACTIVE:-}
   VAULT_DASHBOARD_TOKEN: ${VAULT_DASHBOARD_TOKEN:?set VAULT_DASHBOARD_TOKEN in .env}
+  # Services that use secrets their owner allowed them, by name: luna-scripts
+  # ("Sign in with a secret of the Vault"). A token of its own, which opens
+  # only the names and the values of those secrets.
+  VAULT_SERVICE_TOKENS: scripts:${VAULT_SCRIPTS_TOKEN:?set VAULT_SCRIPTS_TOKEN in .env (luna-cli key:generate --name VAULT_SCRIPTS_TOKEN)}
+
+x-jobs-env: &jobs-env
+  APP_NAME: luna-jobs
+  APP_ENV: ${APP_ENV:-local}
+  APP_URL: http://luna-jobs:8080
+  HTTP_ADDR: ":8080"
+  API_DOCS: "true"
+  DB_DRIVER: postgres
+  DATABASE_DSN: postgres://jobs_service:${JOBS_DB_PASSWORD:-jobs_password}@postgres:5432/jobs_db?sslmode=require
+  # One token per caller (luna-scripts, the dashboard); luna-jobs accepts both.
+  JOBS_TOKENS: "${JOBS_SCRIPTS_TOKEN:?set JOBS_SCRIPTS_TOKEN in .env (luna-cli key:generate --name JOBS_SCRIPTS_TOKEN)},${JOBS_DASHBOARD_TOKEN:?set JOBS_DASHBOARD_TOKEN in .env}"
+  # Who runs the jobs of each kind (kind=URL): luna-scripts runs the scripts.
+  JOBS_TARGETS: ${JOBS_TARGETS:-script=http://luna-scripts:8080/internal/v1/jobs/execute}
+  JOBS_TARGET_TOKEN: ${JOBS_TARGET_TOKEN:?set JOBS_TARGET_TOKEN in .env}
+  # The transport between the dispatcher and the workers (queue.go): postgres
+  # (a table in jobs_db), or rabbitmq / redis with JOBS_QUEUE_DSN.
+  JOBS_QUEUE_DRIVER: ${JOBS_QUEUE_DRIVER:-postgres}
+  JOBS_QUEUE_DSN: ${JOBS_QUEUE_DSN:-}
+
+x-sandbox-env: &sandbox-env
+  APP_NAME: luna-sandbox
+  APP_ENV: ${APP_ENV:-local}
+  APP_URL: http://luna-sandbox:8080
+  HTTP_ADDR: ":8080"
+  API_DOCS: "true"
+  SANDBOX_TOKENS: ${SANDBOX_TOKEN:?set SANDBOX_TOKEN in .env (luna-cli key:generate --name SANDBOX_TOKEN)}
+  # A run's time and memory: the defaults, and the most a request may ask for.
+  SANDBOX_DEFAULT_TIMEOUT: ${SANDBOX_DEFAULT_TIMEOUT:-5s}
+  SANDBOX_MAX_TIMEOUT: ${SANDBOX_MAX_TIMEOUT:-30s}
+  SANDBOX_MAX_MEMORY: ${SANDBOX_MAX_MEMORY:-128}
+  SANDBOX_CONCURRENCY: ${SANDBOX_CONCURRENCY:-4}
+
+x-scripts-env: &scripts-env
+  APP_NAME: luna-scripts
+  APP_ENV: ${APP_ENV:-local}
+  APP_URL: http://luna-scripts:8080
+  HTTP_ADDR: ":8080"
+  API_DOCS: "true"
+  DB_DRIVER: postgres
+  DATABASE_DSN: postgres://scripts_service:${SCRIPTS_DB_PASSWORD:-scripts_password}@postgres:5432/scripts_db?sslmode=require
+  # The dashboard's token; and the one luna-jobs presents when it hands a run
+  # over (it opens that route only).
+  SCRIPTS_TOKENS: ${SCRIPTS_DASHBOARD_TOKEN:?set SCRIPTS_DASHBOARD_TOKEN in .env (luna-cli key:generate --name SCRIPTS_DASHBOARD_TOKEN)}
+  SCRIPTS_JOBS_TARGET_TOKEN: ${JOBS_TARGET_TOKEN:?set JOBS_TARGET_TOKEN in .env}
+  # What luna-forms and luna-auth present when they report an event.
+  SCRIPTS_EVENTS_TOKENS: ${SCRIPTS_EVENTS_TOKEN:?set SCRIPTS_EVENTS_TOKEN in .env}
+  # Runs are queued in luna-jobs; Code nodes run in luna-sandbox.
+  LUNA_JOBS_URL: http://luna-jobs:8080
+  LUNA_JOBS_TOKEN: ${JOBS_SCRIPTS_TOKEN:?set JOBS_SCRIPTS_TOKEN in .env}
+  LUNA_SANDBOX_URL: http://luna-sandbox:8080
+  LUNA_SANDBOX_TOKEN: ${SANDBOX_TOKEN:?set SANDBOX_TOKEN in .env}
+  # The Luna nodes read and change the application's users (luna-auth) and
+  # forms (luna-forms) through their internal APIs, with the token they take.
+  LUNA_AUTH_URL: http://luna-auth:8080
+  LUNA_AUTH_TOKEN: ${LUNA_SERVICE_TOKEN:?set LUNA_SERVICE_TOKEN in .env}
+  LUNA_FORMS_URL: http://luna-forms:8080
+  LUNA_FORMS_TOKEN: ${LUNA_SERVICE_TOKEN:?set LUNA_SERVICE_TOKEN in .env}
+  # …the site's content and pages (luna-pages) and files (luna-files).
+  LUNA_PAGES_URL: http://luna-pages:8080
+  LUNA_PAGES_TOKEN: ${LUNA_SERVICE_TOKEN:?set LUNA_SERVICE_TOKEN in .env}
+  LUNA_FILES_URL: http://luna-files:8080
+  LUNA_FILES_TOKEN: ${LUNA_SERVICE_TOKEN:?set LUNA_SERVICE_TOKEN in .env}
+  # Request nodes sign in with secrets of the Vault their owner allowed
+  # scripts to use; the token is the Vault's own for scripts.
+  LUNA_VAULT_URL: http://luna-vault:8080
+  LUNA_VAULT_TOKEN: ${VAULT_SCRIPTS_TOKEN:?set VAULT_SCRIPTS_TOKEN in .env (luna-cli key:generate --name VAULT_SCRIPTS_TOKEN)}
+  # "Send email" nodes send through the stack's own mail server (the mail
+  # service below) by its API, from the mailbox of the script's project.
+  LUNA_MAIL_URL: http://mail:8080
+  LUNA_MAIL_TOKEN: ${MAIL_API_TOKEN:-}
+  # Where the world reaches the webhooks (nginx routes only /hooks/ there).
+  SCRIPTS_PUBLIC_URL: https://${HOOKS_DOMAIN:-hooks.luna.local}
 
 x-db-passwords: &db-passwords
   AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD:-auth_password}
@@ -148,6 +263,8 @@ x-db-passwords: &db-passwords
   FILES_DB_PASSWORD: ${FILES_DB_PASSWORD:-files_password}
   FORMS_DB_PASSWORD: ${FORMS_DB_PASSWORD:-forms_password}
   VAULT_DB_PASSWORD: ${VAULT_DB_PASSWORD:-vault_password}
+  JOBS_DB_PASSWORD: ${JOBS_DB_PASSWORD:-jobs_password}
+  SCRIPTS_DB_PASSWORD: ${SCRIPTS_DB_PASSWORD:-scripts_password}
 
 services:
   certbot-init:
@@ -414,6 +531,70 @@ services:
     networks:
       - luna-net
 
+  luna-jobs-migrate:
+    image: luna-jobs:local
+    pull_policy: never
+    command: ["migrate"]
+    restart: "no"
+    healthcheck:
+      disable: true
+    environment: *jobs-env
+    depends_on:
+      postgres-init:
+        condition: service_completed_successfully
+    networks:
+      - luna-net
+
+  # No ports and no nginx site: Luna's services reach it over luna-net.
+  luna-jobs:
+    build:
+      <<: *app-build
+      args:
+        SERVICE: luna-jobs
+    image: luna-jobs:local
+    container_name: luna-jobs
+    restart: unless-stopped
+    environment: *jobs-env
+    depends_on:
+      luna-jobs-migrate:
+        condition: service_completed_successfully
+    networks:
+      - luna-net
+
+  luna-scripts-migrate:
+    image: luna-scripts:local
+    pull_policy: never
+    command: ["migrate"]
+    restart: "no"
+    healthcheck:
+      disable: true
+    environment: *scripts-env
+    depends_on:
+      postgres-init:
+        condition: service_completed_successfully
+    networks:
+      - luna-net
+
+  # The scripts: drafts, versions, runs, and the interpreter. No ports; nginx
+  # routes only its webhooks (hooks.luna.local/hooks/…). It is the one
+  # service on both networks: luna-net for the others and the internet (HTTP
+  # request nodes), sandbox-net to reach luna-sandbox.
+  luna-scripts:
+    build:
+      <<: *app-build
+      args:
+        SERVICE: luna-scripts
+    image: luna-scripts:local
+    container_name: luna-scripts
+    restart: unless-stopped
+    environment: *scripts-env
+    depends_on:
+      luna-scripts-migrate:
+        condition: service_completed_successfully
+    networks:
+      - luna-net
+      - sandbox-net
+
   nginx:
     build:
       context: ./nginx
@@ -433,6 +614,8 @@ services:
       luna-files:
         condition: service_healthy
       luna-forms:
+        condition: service_healthy
+      luna-scripts:
         condition: service_healthy
     volumes:
       - ./nginx/sites:/etc/nginx/sites-available
@@ -454,6 +637,14 @@ services:
       - MAIL_DOMAIN=${MAIL_DOMAIN:-mail.luna.local}
       - MAIL_USERNAME=${MAIL_USERNAME:-}
       - MAIL_PASSWORD=${MAIL_PASSWORD:-}
+      # luna-mail-api (mail/api): the projects' mailboxes for the dashboard
+      # and luna-scripts, on the stack's network only (port 8080 is not
+      # published). Empty: the API is off.
+      - MAIL_API_TOKENS=${MAIL_API_TOKEN:-}
+      # New letters of the projects' mailboxes are told to luna-scripts
+      # ("A letter came" triggers), with its events token.
+      - MAIL_EVENTS_URL=http://luna-scripts:8080
+      - MAIL_EVENTS_TOKEN=${SCRIPTS_EVENTS_TOKEN:-}
     volumes:
       - mail_data:/var/mail/vhosts
       - certbot_conf:/etc/letsencrypt:ro
@@ -504,6 +695,26 @@ services:
     networks:
       - luna-net
 
+  # No database, no ports, no nginx site, and no way out: sandbox-net is
+  # internal, so the code it runs could not reach the internet or the other
+  # services even if it escaped the engine.
+  luna-sandbox:
+    build:
+      <<: *app-build
+      args:
+        SERVICE: luna-sandbox
+    image: luna-sandbox:local
+    container_name: luna-sandbox
+    restart: unless-stopped
+    environment: *sandbox-env
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g
+    cpus: 2
+    networks:
+      - sandbox-net
+
 # The service images fetch packages through the GitHub API while building;
 # a token (any, read-only public access is enough) lifts the anonymous limit.
 secrets:
@@ -522,3 +733,7 @@ volumes:
 networks:
   luna-net:
     driver: bridge
+  # luna-sandbox and whoever calls it (luna-scripts); no route outside.
+  sandbox-net:
+    driver: bridge
+    internal: true

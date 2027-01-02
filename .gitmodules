@@ -22,3 +22,15 @@
 [submodule "luna-vault"]
 	path = luna-vault
 	url = https://github.com/shibisty/luna-vault.git
+[submodule "luna-jobs"]
+	path = luna-jobs
+	url = https://github.com/shibisty/luna-jobs.git
+[submodule "luna-sandbox"]
+	path = luna-sandbox
+	url = https://github.com/shibisty/luna-sandbox.git
+[submodule "luna-scripts"]
+	path = luna-scripts
+	url = https://github.com/shibisty/luna-scripts.git
+[submodule "luna-events"]
+	path = luna-events
+	url = https://github.com/shibisty/luna-events.git

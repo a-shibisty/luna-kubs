@@ -4,7 +4,8 @@
 # `docker compose up` (the postgres-init service), so a new service gets its
 # database on an existing volume; every step is idempotent and the passwords
 # follow the environment (AUTH_DB_PASSWORD, DASHBOARD_DB_PASSWORD,
-# PAGES_DB_PASSWORD, FILES_DB_PASSWORD, FORMS_DB_PASSWORD, VAULT_DB_PASSWORD).
+# PAGES_DB_PASSWORD, FILES_DB_PASSWORD, FORMS_DB_PASSWORD, VAULT_DB_PASSWORD,
+# JOBS_DB_PASSWORD, SCRIPTS_DB_PASSWORD).
 set -euo pipefail
 
 : "${AUTH_DB_PASSWORD:?AUTH_DB_PASSWORD is required}"
@@ -13,6 +14,8 @@ set -euo pipefail
 : "${FILES_DB_PASSWORD:?FILES_DB_PASSWORD is required}"
 : "${FORMS_DB_PASSWORD:?FORMS_DB_PASSWORD is required}"
 : "${VAULT_DB_PASSWORD:?VAULT_DB_PASSWORD is required}"
+: "${JOBS_DB_PASSWORD:?JOBS_DB_PASSWORD is required}"
+: "${SCRIPTS_DB_PASSWORD:?SCRIPTS_DB_PASSWORD is required}"
 
 # service_db ROLE DATABASE PASSWORD
 service_db() {
@@ -36,3 +39,5 @@ service_db pages_service pages_db "$PAGES_DB_PASSWORD"
 service_db files_service files_db "$FILES_DB_PASSWORD"
 service_db forms_service forms_db "$FORMS_DB_PASSWORD"
 service_db vault_service vault_db "$VAULT_DB_PASSWORD"
+service_db jobs_service jobs_db "$JOBS_DB_PASSWORD"
+service_db scripts_service scripts_db "$SCRIPTS_DB_PASSWORD"

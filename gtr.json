@@ -9,12 +9,16 @@
     },
     "workspaces": [
         "luna-keys",
+        "luna-events",
         "luna-dashboard",
         "luna-auth",
         "luna-pages",
         "luna-files",
         "luna-forms",
         "luna-vault",
+        "luna-jobs",
+        "luna-sandbox",
+        "luna-scripts",
         "luna-cli"
     ],
     "scripts": {

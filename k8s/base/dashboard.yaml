@@ -70,6 +70,13 @@ spec:
             - name: LUNA_VAULT_TOKEN
               valueFrom:
                 secretKeyRef: {name: luna-secrets, key: VAULT_DASHBOARD_TOKEN}
+            - name: LUNA_SCRIPTS_TOKEN
+              valueFrom:
+                secretKeyRef: {name: luna-secrets, key: SCRIPTS_DASHBOARD_TOKEN}
+            # The "My queue" page (LUNA_JOBS_URL comes from luna-config).
+            - name: LUNA_JOBS_TOKEN
+              valueFrom:
+                secretKeyRef: {name: luna-secrets, key: JOBS_DASHBOARD_TOKEN}
           securityContext: &containerSecurity
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

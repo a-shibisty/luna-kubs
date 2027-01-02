@@ -32,6 +32,58 @@ spec:
       port: 993
       targetPort: imaps
 ---
+# luna-mail-api (mail/api): the projects' mailboxes for the dashboard's
+# Messages and luna-scripts. Inside the cluster only: it is NOT a port of the
+# load balancer above and must never become one.
+apiVersion: v1
+kind: Service
+metadata:
+  name: luna-mail-api
+spec:
+  selector:
+    app: luna-mail
+  ports:
+    - name: api
+      port: 8080
+      targetPort: api
+---
+# Mail comes from anywhere; the API is for the dashboard and luna-scripts.
+# (Enforced only by a CNI with NetworkPolicy support.)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: luna-mail
+spec:
+  podSelector:
+    matchLabels: {app: luna-mail}
+  policyTypes: ["Ingress"]
+  ingress:
+    - ports:
+        - port: 25
+        - port: 587
+        - port: 993
+    - from:
+        - podSelector: {matchLabels: {app: luna-dashboard}}
+        - podSelector: {matchLabels: {app: luna-scripts}}
+      ports:
+        - port: 8080
+---
+# The mail server reports new letters to luna-scripts (policies add up: this
+# one lets luna-mail in next to those base/networkpolicy.yaml names).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: luna-scripts-from-mail
+spec:
+  podSelector:
+    matchLabels: {app: luna-scripts}
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector: {matchLabels: {app: luna-mail}}
+      ports:
+        - port: 8080
+---
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
@@ -61,6 +113,16 @@ spec:
             - name: MAIL_PASSWORD
               valueFrom:
                 secretKeyRef: {name: luna-secrets, key: MAIL_PASSWORD}
+            # Without it the API is off.
+            - name: MAIL_API_TOKENS
+              valueFrom:
+                secretKeyRef: {name: luna-secrets, key: MAIL_API_TOKEN, optional: true}
+            # New letters are told to luna-scripts ("A letter came" triggers).
+            - name: MAIL_EVENTS_URL
+              value: http://luna-scripts:8080
+            - name: MAIL_EVENTS_TOKEN
+              valueFrom:
+                secretKeyRef: {name: luna-secrets, key: SCRIPTS_EVENTS_TOKEN, optional: true}
             - name: MAIL_TLS_CERT
               value: /etc/mail-tls/tls.crt
             - name: MAIL_TLS_KEY
@@ -72,6 +134,8 @@ spec:
               containerPort: 587
             - name: imaps
               containerPort: 993
+            - name: api
+              containerPort: 8080
           readinessProbe:
             tcpSocket: {port: smtp}
             periodSeconds: 10
@@ -80,8 +144,9 @@ spec:
             initialDelaySeconds: 30
             periodSeconds: 30
           resources:
-            requests: {cpu: 50m, memory: 128Mi}
-            limits: {memory: 512Mi}
+            # rspamd (the spam filter and DKIM signer) lives in the same container.
+            requests: {cpu: 50m, memory: 256Mi}
+            limits: {memory: 1Gi}
           volumeMounts:
             - name: mail
               mountPath: /var/mail/vhosts

@@ -56,6 +56,10 @@ spec:
             - name: LUNA_DASHBOARD_TOKEN
               valueFrom:
                 secretKeyRef: {name: luna-secrets, key: LUNA_SERVICE_TOKEN}
+            # New users are reported to luna-scripts (LUNA_SCRIPTS_URL is in luna-config).
+            - name: LUNA_SCRIPTS_EVENTS_TOKEN
+              valueFrom:
+                secretKeyRef: {name: luna-secrets, key: SCRIPTS_EVENTS_TOKEN}
           securityContext: &containerSecurity
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

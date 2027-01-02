@@ -32,6 +32,7 @@ configMapGenerator:
       - nginx/pages.luna.conf
       - nginx/files.luna.conf
       - nginx/forms.luna.conf
+      - nginx/hooks.luna.conf
 secretGenerator:
   - name: luna-secrets
     envs:

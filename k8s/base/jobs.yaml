@@ -1,0 +1,97 @@
+# The queue of jobs: their order per developer (a queue or a stack), retries and
+# cron schedules. It hands the due jobs to the services that run them
+# (JOBS_TARGETS). Internal only: no nginx site; the network policy lets just
+# Luna's services in. The dispatcher and the workers run in this one
+# Deployment; the transport between them is a table in jobs_db (queue.go's
+# postgres driver) unless JOBS_QUEUE_DRIVER / JOBS_QUEUE_DSN say otherwise.
+apiVersion: v1
+kind: Service
+metadata:
+  name: luna-jobs
+spec:
+  selector:
+    app: luna-jobs
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: luna-jobs
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: luna-jobs
+  template:
+    metadata:
+      labels:
+        app: luna-jobs
+    spec:
+      automountServiceAccountToken: false
+      # Jobs in flight finish before the pod goes (JOBS_DEFAULT_TIMEOUT 60s).
+      terminationGracePeriodSeconds: 90
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile: {type: RuntimeDefault}
+      initContainers:
+        # Pending migrations first; the server starts only when they succeed.
+        - name: migrate
+          image: luna-jobs:local
+          imagePullPolicy: IfNotPresent
+          args: ["migrate"]
+          envFrom: &envFrom
+            - configMapRef: {name: luna-config}
+          env: &env
+            - name: APP_NAME
+              value: luna-jobs
+            - name: APP_URL
+              value: http://luna-jobs:8080
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: luna-secrets, key: JOBS_DB_PASSWORD}
+            - name: DATABASE_DSN
+              value: "postgres://jobs_service:$(DB_PASSWORD)@postgres:5432/jobs_db?sslmode=require"
+            # One token per caller; luna-jobs accepts both.
+            - name: SCRIPTS_TOKEN
+              valueFrom:
+                secretKeyRef: {name: luna-secrets, key: JOBS_SCRIPTS_TOKEN}
+            - name: DASHBOARD_TOKEN
+              valueFrom:
+                secretKeyRef: {name: luna-secrets, key: JOBS_DASHBOARD_TOKEN}
+            - name: JOBS_TOKENS
+              value: "$(SCRIPTS_TOKEN),$(DASHBOARD_TOKEN)"
+            - name: JOBS_TARGET_TOKEN
+              valueFrom:
+                secretKeyRef: {name: luna-secrets, key: JOBS_TARGET_TOKEN}
+            # Who runs the jobs of each kind: luna-scripts runs the scripts.
+            - name: JOBS_TARGETS
+              value: "script=http://luna-scripts:8080/internal/v1/jobs/execute"
+          securityContext: &containerSecurity
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+      containers:
+        - name: luna-jobs
+          image: luna-jobs:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom: *envFrom
+          env: *env
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {memory: 256Mi}
+          securityContext: *containerSecurity
