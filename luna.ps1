@@ -5,7 +5,7 @@ luna.ps1 - Luna on minikube (Windows, the Hyper-V driver).
                               manifests, the hosts file; waits until every service is up
   .\luna.ps1 stop             stops minikube (the data stays)
   .\luna.ps1 restart          stop + start
-  .\luna.ps1 restart auth     restarts one service (auth, dashboard, pages, files, forms, vault, nginx)
+  .\luna.ps1 restart auth     restarts one service (auth, dashboard, pages, files, forms, vault, jobs, sandbox, scripts, nginx)
   .\luna.ps1 build [svc...]   builds images inside minikube and restarts those services
                               (all of them without names)
   .\luna.ps1 seed             db:seed --only Platform in the dashboard
@@ -34,10 +34,11 @@ param(
 $ErrorActionPreference = "Continue"
 $Root = $PSScriptRoot
 $Hosts = @("auth.luna.local", "dashboard.luna.local", "pages.luna.local", "files.luna.local", "forms.luna.local")
-$Services = @("auth", "dashboard", "pages", "files", "forms", "vault")
-$Known = @("auth", "dashboard", "pages", "files", "forms", "vault", "nginx", "postgres")
+$Services = @("auth", "dashboard", "pages", "files", "forms", "vault", "jobs", "sandbox", "scripts")
+$Known = @("auth", "dashboard", "pages", "files", "forms", "vault", "jobs", "sandbox", "scripts", "nginx", "postgres")
 $SecretNames = @("POSTGRES_PASSWORD", "AUTH_DB_PASSWORD", "DASHBOARD_DB_PASSWORD", "PAGES_DB_PASSWORD",
-    "FILES_DB_PASSWORD", "FORMS_DB_PASSWORD", "VAULT_DB_PASSWORD", "AUTH_JWT_SECRET", "LUNA_SERVICE_TOKEN", "VAULT_DASHBOARD_TOKEN")
+    "FILES_DB_PASSWORD", "FORMS_DB_PASSWORD", "VAULT_DB_PASSWORD", "AUTH_JWT_SECRET", "LUNA_SERVICE_TOKEN", "VAULT_DASHBOARD_TOKEN",
+    "JOBS_DB_PASSWORD", "JOBS_SCRIPTS_TOKEN", "JOBS_DASHBOARD_TOKEN", "JOBS_TARGET_TOKEN", "SANDBOX_TOKEN", "SCRIPTS_DB_PASSWORD", "SCRIPTS_DASHBOARD_TOKEN", "SCRIPTS_EVENTS_TOKEN", "VAULT_SCRIPTS_TOKEN")
 
 function Info($msg) { Write-Host "luna: $msg" -ForegroundColor Cyan }
 function Fail($msg) { Write-Host "luna: $msg" -ForegroundColor Red; exit 1 }
@@ -159,7 +160,7 @@ function Test-Luna([string[]]$names) {
 
 function Images-Missing {
     Use-MinikubeDocker
-    foreach ($img in "luna-dashboard:local", "luna-auth:local", "luna-pages:local", "luna-files:local", "luna-forms:local", "luna-vault:local", "luna-nginx:local", "luna-postgres:18") {
+    foreach ($img in "luna-dashboard:local", "luna-auth:local", "luna-pages:local", "luna-files:local", "luna-forms:local", "luna-vault:local", "luna-jobs:local", "luna-sandbox:local", "luna-scripts:local", "luna-nginx:local", "luna-postgres:18") {
         & docker image inspect $img *> $null
         if ($LASTEXITCODE -ne 0) { return $true }
     }

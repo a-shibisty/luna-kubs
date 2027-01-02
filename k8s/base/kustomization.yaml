@@ -16,6 +16,9 @@ resources:
   - files.yaml
   - forms.yaml
   - vault.yaml
+  - jobs.yaml
+  - sandbox.yaml
+  - scripts.yaml
   - networkpolicy.yaml
 configMapGenerator:
   - name: luna-config
@@ -28,4 +31,7 @@ configMapGenerator:
       - LUNA_FILES_URL=http://luna-files:8080
       - LUNA_FORMS_URL=http://luna-forms:8080
       - LUNA_VAULT_URL=http://luna-vault:8080
+      - LUNA_JOBS_URL=http://luna-jobs:8080
+      - LUNA_SANDBOX_URL=http://luna-sandbox:8080
+      - LUNA_SCRIPTS_URL=http://luna-scripts:8080
       - FILES_STORAGE=s3

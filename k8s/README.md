@@ -118,7 +118,7 @@ cd ..
 
 The fork runs at `sasha.experthomecleaners.com`, a subdomain already, so its services take a prefix
 instead of one more level: `<service>-sasha.experthomecleaners.com` (`auth-sasha…`, `pages-sasha…`, `files-sasha…`,
-`forms-sasha…`). A certificate for `*.experthomecleaners.com` covers these names, not `auth.sasha…`.
+`forms-sasha…`, `hooks-sasha…`). A certificate for `*.experthomecleaners.com` covers these names, not `auth.sasha…`.
 
 luna-files keeps the bytes in a Spaces bucket: create it (with the CDN on) in
 the same region, a Spaces access key, and put them into `settings.env`
@@ -157,7 +157,7 @@ later DKIM/DMARC. Then uncomment `do-loadbalancer-hostname` in
   support ticket, with the sending use case (transactional mail of the
   platform, low volume). The load balancer's address has no reverse DNS
   record of your choosing, which big mail providers weigh as well.
-- **Certificates.** One certificate (`luna-tls`) for all five hosts, ECDSA,
+- **Certificates.** One certificate (`luna-tls`) for all the hosts, ECDSA,
   renewed by cert-manager 30 days before expiry. nginx reloads every 6
   hours and postfix/dovecot every 12, so a renewal is live within a day. To
   try the setup without Let's Encrypt's rate limits, point the Certificate's

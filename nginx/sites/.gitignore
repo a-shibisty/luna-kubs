@@ -5,3 +5,5 @@
 !pages.luna.conf
 !mail.luna.conf
 !files.luna.conf
+!forms.luna.conf
+!hooks.luna.conf

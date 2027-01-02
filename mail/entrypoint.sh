@@ -41,8 +41,40 @@ if [ ! -f /etc/dovecot/users ]; then
     HASH=$(doveadm pw -s SHA512-CRYPT -p "${MAIL_PASSWORD}")
     echo "${MAIL_USERNAME}@${MAIL_DOMAIN}:${HASH}::::::" > /etc/dovecot/users
 fi
-chown -R dovecot:dovecot /var/mail/vhosts /etc/dovecot/users
+chown dovecot:dovecot /etc/dovecot/users
 chmod 600 /etc/dovecot/users
+
+# --- Incoming mail ---
+# Postfix's list of the mail server's own mailbox, and the lists of the
+# projects' mailboxes (luna-mail-api rewrites them; they are made empty here
+# so that Postfix and Dovecot start before there is any).
+echo "${MAIL_USERNAME}@${MAIL_DOMAIN} OK" > /etc/postfix/luna-people
+mkdir -p /var/mail/vhosts/.luna
+[ -f /var/mail/vhosts/.luna/mailboxes ] || : > /var/mail/vhosts/.luna/mailboxes
+[ -f /var/mail/vhosts/.luna/postfix-mailboxes ] || : > /var/mail/vhosts/.luna/postfix-mailboxes
+# The letters are the virtual mail user's (dovecot.conf: mail_uid).
+chown -R vmail:vmail /var/mail/vhosts
+
+# --- DKIM ---
+# The key letters of this domain are signed with (rspamd/local.d/dkim_signing.conf):
+# made once, kept on the mail volume. Its public half is a DNS record the
+# owner of the domain publishes; it is said here on every start.
+DKIM_DIR=/var/mail/vhosts/.luna/dkim
+DKIM_KEY="${DKIM_DIR}/${MAIL_DOMAIN}.luna.key"
+mkdir -p "${DKIM_DIR}"
+if [ ! -s "${DKIM_KEY}" ]; then
+    rspamadm dkim_keygen -s luna -b 2048 -d "${MAIL_DOMAIN}" -k "${DKIM_KEY}" > "${DKIM_DIR}/${MAIL_DOMAIN}.luna.txt"
+fi
+chown -R _rspamd:_rspamd "${DKIM_DIR}"
+chmod 750 "${DKIM_DIR}"
+chmod 640 "${DKIM_KEY}"
+chmod 644 "${DKIM_DIR}/${MAIL_DOMAIN}.luna.txt"
+echo "DKIM: publish this TXT record for luna._domainkey.${MAIL_DOMAIN} (also: the mail API's GET /internal/v1/dns):"
+cat "${DKIM_DIR}/${MAIL_DOMAIN}.luna.txt"
+
+# rspamd keeps its pid and sockets here (no systemd in the container to make it).
+mkdir -p /run/rspamd
+chown _rspamd:_rspamd /run/rspamd
 
 # --- Postfix требует свою chroot-структуру и владельцев на первом старте ---
 postfix set-permissions 2>/dev/null || true

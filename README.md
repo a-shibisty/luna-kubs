@@ -15,11 +15,15 @@ application then uses Luna's services with those keys.
 | [luna-files](luna-files) | A small drive per application: folders and files in DigitalOcean Spaces, uploads through the API or presigned straight to Spaces, public CDN links and signed links for private files, a quota per application. |
 | [luna-forms](luna-forms) | The forms of the applications' sites (made in the page editor with grapesjs-forms): their schema, the public endpoint sites post to (validated like the editor does, a honeypot, rate limits), the submissions, and the files visitors send (private, in luna-files). |
 | [luna-vault](luna-vault) | Passwords, API keys and connection data of the applications, encrypted (AES-256-GCM; data keys wrapped by a master key or sealed to their members with X25519; a vault passphrase per developer through Argon2id), with an append-only, hash-chained audit log. Internal only: the dashboard's Vault section. |
+| [luna-jobs](luna-jobs) | The queue of jobs: between developers first come, first served; within a developer's jobs a queue or a stack (an urgent job overtakes only its owner's jobs); retries, cron schedules. It hands the due jobs to the services that run them, through [queue.go](https://github.com/shibisty/queue.go) (PostgreSQL, RabbitMQ or Redis). Internal only. |
+| [luna-sandbox](luna-sandbox) | Runs the JavaScript of the scripts in isolation: QuickJS in WebAssembly, a fresh engine for every run, a time limit that cannot be switched off and a memory of its own. No database, no network. Internal only. |
+| [luna-scripts](luna-scripts) | The scripts: n8n-style flows drawn with blueprintsjs (a trigger, then nodes that take items and pass items on), their drafts and published versions, and the interpreter. A run goes through luna-jobs; JavaScript of a Code node runs in luna-sandbox; what every node did is kept with the run. Internal only. |
 
 Shared code and tools:
 
 | Package | |
 | --- | --- |
+| [luna-events](luna-events) | How a service reports what happened in an application (a form was submitted, a user signed up): an outbox written with the change and its sender to luna-scripts. A library. |
 | [luna-keys](luna-keys) | Key format, scopes, the introspection client and handler, `RequireKey` and CORS middleware. Standard library only. |
 | [luna-cli](luna-cli) | `key:generate` for secrets, `smoke` for an end-to-end check of the running stack. |
 
@@ -52,7 +56,7 @@ works only from the application's allowed origins and only with
 ## Layout
 
 ```
-luna-dashboard/  luna-auth/  luna-pages/  luna-files/  luna-forms/  luna-vault/  luna-keys/  luna-cli/   the workspace (submodules)
+luna-dashboard/  luna-auth/  luna-pages/  luna-files/  luna-forms/  luna-vault/  luna-jobs/  luna-sandbox/  luna-scripts/  luna-events/  luna-keys/  luna-cli/   the workspace (submodules)
 docker/app.Dockerfile      one image recipe for every service
 docker-compose.yml         the local stack
 nginx/                     the edge: TLS, the service hosts
@@ -67,7 +71,7 @@ You need Docker, Go 1.26 and gtr. Point the hosts at your machine
 (`C:\Windows\System32\drivers\etc\hosts` or `/etc/hosts`):
 
 ```
-127.0.0.1 dashboard.luna.local auth.luna.local pages.luna.local files.luna.local forms.luna.local mail.luna.local
+127.0.0.1 dashboard.luna.local auth.luna.local pages.luna.local files.luna.local forms.luna.local hooks.luna.local mail.luna.local
 ```
 
 ### The whole stack in Docker
@@ -122,7 +126,9 @@ gtr dev                                      # rebuilds and restarts on change
 
 The same for luna-auth, luna-pages, luna-files and luna-forms, whose `LUNA_DASHBOARD_TOKEN` must be one of the
 dashboard's `LUNA_SERVICE_TOKENS`. luna-vault takes its own token instead (`VAULT_DASHBOARD_TOKEN`, the
-dashboard's `LUNA_VAULT_TOKEN`) and its master keys (`VAULT_MASTER_KEYS`). Each service's README has the rest.
+dashboard's `LUNA_VAULT_TOKEN`), a token for luna-scripts (`VAULT_SERVICE_TOKENS=scripts:<token>`, its
+`LUNA_VAULT_TOKEN`: scripts use, by name, the secrets their owner allowed them) and its master keys (`VAULT_MASTER_KEYS`); luna-jobs takes one token per caller
+(`JOBS_TOKENS`). Each service's README has the rest.
 
 ### Kubernetes
 

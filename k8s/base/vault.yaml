@@ -57,6 +57,12 @@ spec:
             - name: VAULT_DASHBOARD_TOKEN
               valueFrom:
                 secretKeyRef: {name: luna-secrets, key: VAULT_DASHBOARD_TOKEN}
+            # luna-scripts uses secrets their owner allowed scripts, by name: a token of its own.
+            - name: VAULT_SCRIPTS_TOKEN
+              valueFrom:
+                secretKeyRef: {name: luna-secrets, key: VAULT_SCRIPTS_TOKEN}
+            - name: VAULT_SERVICE_TOKENS
+              value: "scripts:$(VAULT_SCRIPTS_TOKEN)"
           securityContext: &containerSecurity
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

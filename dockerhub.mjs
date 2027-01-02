@@ -9,7 +9,7 @@
  *         node dockerhub.mjs alexandershibisty 0.3.1 pages forms     two of them
  *         node dockerhub.mjs alexandershibisty 0.3.1 --build --latest
  *
- * Services: dashboard auth pages files forms nginx mail postgres
+ * Services: dashboard auth pages files forms vault jobs sandbox scripts nginx mail postgres
  *   (postgres is always :18, the PostgreSQL version it is built on).
  *
  *   node dockerhub.mjs <namespace> --readme [service...]   only the repositories' pages
@@ -46,6 +46,9 @@ const SERVICES = {
   files: { image: 'luna-files:local', compose: 'luna-files', repo: 'luna-files' },
   forms: { image: 'luna-forms:local', compose: 'luna-forms', repo: 'luna-forms' },
   vault: { image: 'luna-vault:local', compose: 'luna-vault', repo: 'luna-vault' },
+  jobs: { image: 'luna-jobs:local', compose: 'luna-jobs', repo: 'luna-jobs' },
+  sandbox: { image: 'luna-sandbox:local', compose: 'luna-sandbox', repo: 'luna-sandbox' },
+  scripts: { image: 'luna-scripts:local', compose: 'luna-scripts', repo: 'luna-scripts' },
   nginx: { image: 'luna-nginx:local', compose: 'nginx', repo: 'luna-nginx' },
   mail: { image: 'luna-mail:latest', compose: 'mail', repo: 'luna-mail' },
   postgres: { image: 'luna-postgres:18', compose: 'postgres', repo: 'luna-postgres', fixedTag: '18' },

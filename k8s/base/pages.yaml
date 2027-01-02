@@ -53,6 +53,10 @@ spec:
             - name: LUNA_DASHBOARD_TOKEN
               valueFrom:
                 secretKeyRef: {name: luna-secrets, key: LUNA_SERVICE_TOKEN}
+            # Published pages are reported to luna-scripts (LUNA_SCRIPTS_URL is in luna-config).
+            - name: LUNA_SCRIPTS_EVENTS_TOKEN
+              valueFrom:
+                secretKeyRef: {name: luna-secrets, key: SCRIPTS_EVENTS_TOKEN}
             # Published forms post to luna-forms and load its runtime.js.
             - name: PAGES_FORMS_URL
               value: https://forms.luna.local

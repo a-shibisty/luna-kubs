@@ -39,7 +39,7 @@ openssl rand -hex 32                  # отдельное для каждого
 echo "v1:$(openssl rand -base64 32)"  # VAULT_MASTER_KEYS
 ```
 
-Без этих четырёх значений система не запустится:
+Без этих значений система не запустится:
 
 | Переменная | Что это |
 | --- | --- |
@@ -47,10 +47,16 @@ echo "v1:$(openssl rand -base64 32)"  # VAULT_MASTER_KEYS
 | `LUNA_SERVICE_TOKEN` | общий токен, по которому сервисы узнают друг друга |
 | `VAULT_DASHBOARD_TOKEN` | токен дашборда для хранилища секретов |
 | `VAULT_MASTER_KEYS` | главный ключ хранилища секретов |
+| `VAULT_SCRIPTS_TOKEN` | токен скриптов для хранилища секретов |
+| `SCRIPTS_DASHBOARD_TOKEN` | токен дашборда для скриптов |
+| `SCRIPTS_EVENTS_TOKEN` | токен, с которым сервисы сообщают скриптам о событиях |
+| `JOBS_SCRIPTS_TOKEN`, `JOBS_DASHBOARD_TOKEN` | токены скриптов и дашборда для очереди заданий |
+| `JOBS_TARGET_TOKEN` | токен, с которым очередь запускает скрипты |
+| `SANDBOX_TOKEN` | токен скриптов для песочницы |
 
 Туда же впишите `GITHUB_TOKEN` и, если это не локальная проба, свои пароли баз: `POSTGRES_PASSWORD`,
 `AUTH_DB_PASSWORD`, `DASHBOARD_DB_PASSWORD`, `PAGES_DB_PASSWORD`, `FILES_DB_PASSWORD`,
-`FORMS_DB_PASSWORD`, `VAULT_DB_PASSWORD`. Они входят в строку подключения, поэтому берите только буквы,
+`FORMS_DB_PASSWORD`, `VAULT_DB_PASSWORD`, `JOBS_DB_PASSWORD`, `SCRIPTS_DB_PASSWORD`. Они входят в строку подключения, поэтому берите только буквы,
 цифры, `-` и `_`.
 
 > Сохраните `VAULT_MASTER_KEYS` отдельно от сервера и от копий базы. Без него обычные хранилища
@@ -60,7 +66,7 @@ echo "v1:$(openssl rand -base64 32)"  # VAULT_MASTER_KEYS
 `C:\Windows\System32\drivers\etc\hosts`):
 
 ```
-127.0.0.1 dashboard.luna.local auth.luna.local pages.luna.local files.luna.local forms.luna.local
+127.0.0.1 dashboard.luna.local auth.luna.local pages.luna.local files.luna.local forms.luna.local hooks.luna.local
 ```
 
 Для сервера выполните разделы [Домены](#домены) и [Сертификаты](#сертификаты).
@@ -69,7 +75,7 @@ echo "v1:$(openssl rand -base64 32)"  # VAULT_MASTER_KEYS
 
 ```bash
 docker compose build
-docker compose up -d nginx luna-vault
+docker compose up -d nginx luna-vault luna-jobs luna-sandbox
 ```
 
 Вторая команда запускает всё, кроме почтового сервера и веб-почты. Базы создаются и обновляются сами.
@@ -96,6 +102,7 @@ curl -k https://dashboard.luna.local/healthz
 | `PAGES_DOMAIN` | `pages-sasha.experthomecleaners.com` | страницы |
 | `FILES_DOMAIN` | `files-sasha.experthomecleaners.com` | файлы |
 | `FORMS_DOMAIN` | `forms-sasha.experthomecleaners.com` | формы |
+| `HOOKS_DOMAIN` | `hooks-sasha.experthomecleaners.com` | вебхуки скриптов |
 
 Так один сертификат `*.experthomecleaners.com` подходит всем. Имя `auth.sasha.experthomecleaners.com`
 он бы не покрыл.
@@ -104,9 +111,10 @@ curl -k https://dashboard.luna.local/healthz
 2. Впишите имена в `.env` (в `.env.example` они уже есть, закомментированы).
 3. **Для другого домена** замените имена ещё и в строках `server_name` файлов
    `nginx/sites/*.luna.conf`: nginx в Docker берёт их оттуда, а не из `.env`.
-4. Примените: `docker compose up -d nginx luna-vault`, затем `docker compose restart nginx`.
+4. Примените: `docker compose up -d nginx luna-vault luna-jobs luna-sandbox`, затем `docker compose restart nginx`.
 
-У `luna-vault` публичного имени нет и быть не должно.
+У `luna-vault`, `luna-jobs`, `luna-sandbox` и `luna-scripts` публичных имён нет и быть не должно. Имя `hooks-…`
+открывает только адреса `/hooks/…`, которые запускают скрипты.
 
 ## Сертификаты
 
@@ -121,7 +129,7 @@ docker compose exec nginx nginx -t
 docker compose restart nginx
 ```
 
-Сертификат должен покрывать все пять имён. Docker-вариант сам его не получает и не продлевает: после
+Сертификат должен покрывать все шесть имён. Docker-вариант сам его не получает и не продлевает: после
 продления замените файлы и перезапустите nginx. Папка `nginx/ssl` не попадает в git.
 
 ## Переменные .env
@@ -129,7 +137,7 @@ docker compose restart nginx
 После изменения `.env` примените его:
 
 ```bash
-docker compose up -d nginx luna-vault
+docker compose up -d nginx luna-vault luna-jobs luna-sandbox
 docker compose restart nginx
 ```
 
@@ -145,6 +153,11 @@ docker compose restart nginx
 | `FILES_KEEP_VERSIONS` | `10` | сколько старых версий файла хранить, `0` — не хранить |
 | `VAULT_MASTER_KEY_ACTIVE` | пусто | какой главный ключ использовать, если их несколько |
 | `MAIL_DOMAIN`, `MAIL_USERNAME`, `MAIL_PASSWORD` | `mail.luna.local`, пусто | встроенный почтовый сервер |
+| `MAIL_API_TOKEN` | пусто | раздел **Сообщения** и отправка писем из скриптов; пусто — выключено |
+| `MAIL_SEND_LIMIT_HOUR`, `MAIL_SEND_LIMIT_DAY` | `100`, `500` | скольким получателям ящик может написать за час и за сутки |
+| `RECAPTCHA_SITE_KEY`, `RECAPTCHA_SECRET_KEY` | пусто | reCAPTCHA при входе, регистрации и сбросе пароля; пусто — выключена |
+| `A11Y_WIDGET` | `on` | кнопка специальных возможностей. Это скрипт стороннего сайта; `off` — не загружать |
+| `CO2_BADGE` | `on` | значок углеродного следа внизу страниц; `off` — убрать |
 
 У сервисов есть и другие настройки: сроки входа, лимиты форм и загрузок. Они перечислены с пояснениями в
 `luna-<сервис>/.env.example`. В `docker-compose.yml` их нет, поэтому добавляйте их в файл
@@ -236,9 +249,12 @@ git pull --ff-only
 git submodule sync
 git submodule update --init
 docker compose build
-docker compose up -d nginx luna-vault
+docker compose up -d nginx luna-vault luna-jobs luna-sandbox
 docker compose restart nginx
 ```
+
+Если в `.env.example` появились новые обязательные секреты, сначала добавьте их в `.env`: без них
+`docker compose` остановится с сообщением `set … in .env`. Для новых сервисов нужна и новая запись DNS.
 
 Изменения в базах применяются сами до запуска новой версии. `git submodule sync` нужен, чтобы сервисы
 брались по адресам из этого репозитория.
@@ -277,7 +293,8 @@ docker compose restart nginx
 | браузер ругается на сертификат | стоит самоподписанный или имя не входит в сертификат, см. [Сертификаты](#сертификаты) |
 | `502 Bad Gateway` от nginx | сервис пересоздан или не запущен: `docker compose restart nginx`, затем журнал сервиса |
 | открывается не тот сервис | имени нет в `server_name` в `nginx/sites` |
-| в разделе дашборда «Сервис недоступен» | остановлен нужный сервис: auth, pages, files, forms или vault |
+| в разделе дашборда «Сервис недоступен» | остановлен нужный сервис: auth, pages, files, forms, vault, scripts, jobs или mail |
+| скрипт стоит в очереди и не выполняется | не запущен `luna-jobs`; если падает только узел **Code**, не запущен `luna-sandbox` |
 | `mail` постоянно перезапускается | не заданы `MAIL_USERNAME` и `MAIL_PASSWORD`; если он не нужен: `docker compose stop mail roundcube` |
 | не приходит письмо для сброса пароля | проверьте [почту](#почта) и **URL сброса пароля** в проекте |
 | ключ отвечает `401` или `403` | ключ отозван, не хватает права или сайта нет в разрешённых источниках |

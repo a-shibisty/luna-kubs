@@ -60,6 +60,7 @@ spec:
     - files.example.com
     - gtr.example.com
     - forms.example.com
+    - hooks.example.com
   privateKey:
     algorithm: ECDSA
     size: 256

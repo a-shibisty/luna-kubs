@@ -13,7 +13,8 @@ Luna — бэкенд для сайтов и приложений. В дашбо
 Подробности для разработчиков (все запросы, поля, внутреннее устройство) — в README сервисов на
 английском: [dashboard](../luna-dashboard/README.md), [auth](../luna-auth/README.md),
 [pages](../luna-pages/README.md), [files](../luna-files/README.md), [forms](../luna-forms/README.md),
-[vault](../luna-vault/README.md), [keys](../luna-keys/README.md), [cli](../luna-cli/README.md).
+[vault](../luna-vault/README.md), [scripts](../luna-scripts/README.md), [jobs](../luna-jobs/README.md),
+[sandbox](../luna-sandbox/README.md), [events](../luna-events/README.md), [keys](../luna-keys/README.md), [cli](../luna-cli/README.md).
 
 ## Из чего состоит система
 
@@ -26,7 +27,10 @@ Luna — бэкенд для сайтов и приложений. В дашбо
             ──► luna-pages       страницы сайтов
             ──► luna-files       файлы
             ──► luna-forms       формы и заявки
+            ──► luna-scripts     скрипты; снаружи открыты только вебхуки /hooks/
                 luna-vault       пароли и секреты (снаружи недоступен, только через дашборд)
+                luna-jobs        очередь заданий, повторы и расписания (снаружи недоступен)
+                luna-sandbox     выполняет JavaScript скриптов, без сети и базы (снаружи недоступен)
                 postgres         у каждого сервиса своя база
 ```
 
@@ -41,5 +45,4 @@ Luna — бэкенд для сайтов и приложений. В дашбо
 - Сервисы получают приставку к имени дашборда, а не ещё один уровень поддомена:
   `auth-sasha.experthomecleaners.com`, а не `auth.sasha.experthomecleaners.com`.
 - Сабмодули берутся из форков `a-shibisty`.
-- В списках страниц, форм и файлов есть кнопка удаления и удаление нескольких строк сразу.
 - Импорт шаблона спрашивает, что делать, если адрес страницы уже занят.

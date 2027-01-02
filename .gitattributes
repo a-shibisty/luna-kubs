@@ -3,3 +3,6 @@
 *.conf text eol=lf
 Dockerfile text eol=lf
 *.Dockerfile text eol=lf
+*.inc text eol=lf
+*.sieve text eol=lf
+*.template text eol=lf

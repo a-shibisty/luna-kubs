@@ -6,7 +6,7 @@
 #     --secret id=github_token,env=GITHUB_TOKEN -t luna-auth:local .
 #
 # The context is the repository root, because a service builds against its
-# workspace siblings (luna-keys). gtr resolves the dependencies from gtr.lock
+# workspace siblings (luna-keys, luna-events). gtr resolves the dependencies from gtr.lock
 # (`gtr ci`, frozen). The package store is a BuildKit cache mount, so a
 # rebuild first tries the store alone (`--offline`, no network); only when
 # something is missing does gtr read tags and download packages through the
@@ -34,6 +34,7 @@ COPY --from=gtr /usr/local/bin/gtr /usr/local/bin/gtr
 WORKDIR /luna
 COPY gtr.json gtr.lock ./
 COPY luna-keys/ luna-keys/
+COPY luna-events/ luna-events/
 COPY luna-cli/ luna-cli/
 COPY luna-dashboard/ luna-dashboard/
 COPY luna-auth/ luna-auth/
@@ -41,6 +42,9 @@ COPY luna-pages/ luna-pages/
 COPY luna-files/ luna-files/
 COPY luna-forms/ luna-forms/
 COPY luna-vault/ luna-vault/
+COPY luna-jobs/ luna-jobs/
+COPY luna-sandbox/ luna-sandbox/
+COPY luna-scripts/ luna-scripts/
 ARG SERVICE
 ARG TARGETOS=linux
 ARG TARGETARCH=amd64

@@ -1,0 +1,120 @@
+# The scripts: drafts, published versions and runs of the flows drawn in the
+# dashboard, and the interpreter that executes them. A run is queued in
+# luna-jobs and handed back here; Code nodes run in luna-sandbox. Internal only:
+# nginx routes only its webhooks (/hooks/ on the hooks host).
+apiVersion: v1
+kind: Service
+metadata:
+  name: luna-scripts
+spec:
+  selector:
+    app: luna-scripts
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: luna-scripts
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: luna-scripts
+  template:
+    metadata:
+      labels:
+        app: luna-scripts
+    spec:
+      automountServiceAccountToken: false
+      # A run in flight finishes before the pod goes (SCRIPTS_RUN_TIMEOUT 60s).
+      terminationGracePeriodSeconds: 90
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile: {type: RuntimeDefault}
+      initContainers:
+        # Pending migrations first; the server starts only when they succeed.
+        - name: migrate
+          image: luna-scripts:local
+          imagePullPolicy: IfNotPresent
+          args: ["migrate"]
+          envFrom: &envFrom
+            - configMapRef: {name: luna-config}
+          env: &env
+            - name: APP_NAME
+              value: luna-scripts
+            - name: APP_URL
+              value: http://luna-scripts:8080
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: luna-secrets, key: SCRIPTS_DB_PASSWORD}
+            - name: DATABASE_DSN
+              value: "postgres://scripts_service:$(DB_PASSWORD)@postgres:5432/scripts_db?sslmode=require"
+            - name: SCRIPTS_TOKENS
+              valueFrom:
+                secretKeyRef: {name: luna-secrets, key: SCRIPTS_DASHBOARD_TOKEN}
+            # What luna-forms and luna-auth present when they report an event.
+            - name: SCRIPTS_EVENTS_TOKENS
+              valueFrom:
+                secretKeyRef: {name: luna-secrets, key: SCRIPTS_EVENTS_TOKEN}
+            # What luna-jobs presents when it hands a run over.
+            - name: SCRIPTS_JOBS_TARGET_TOKEN
+              valueFrom:
+                secretKeyRef: {name: luna-secrets, key: JOBS_TARGET_TOKEN}
+            # LUNA_JOBS_URL and LUNA_SANDBOX_URL come from luna-config.
+            - name: LUNA_JOBS_TOKEN
+              valueFrom:
+                secretKeyRef: {name: luna-secrets, key: JOBS_SCRIPTS_TOKEN}
+            - name: LUNA_SANDBOX_TOKEN
+              valueFrom:
+                secretKeyRef: {name: luna-secrets, key: SANDBOX_TOKEN}
+            # The Luna nodes call luna-auth, luna-forms, luna-pages and luna-files (their internal APIs) with
+            # the token those take; the URLs come from luna-config.
+            - name: LUNA_AUTH_TOKEN
+              valueFrom:
+                secretKeyRef: {name: luna-secrets, key: LUNA_SERVICE_TOKEN}
+            - name: LUNA_FORMS_TOKEN
+              valueFrom:
+                secretKeyRef: {name: luna-secrets, key: LUNA_SERVICE_TOKEN}
+            - name: LUNA_PAGES_TOKEN
+              valueFrom:
+                secretKeyRef: {name: luna-secrets, key: LUNA_SERVICE_TOKEN}
+            - name: LUNA_FILES_TOKEN
+              valueFrom:
+                secretKeyRef: {name: luna-secrets, key: LUNA_SERVICE_TOKEN}
+            # Request nodes sign in with secrets of the Vault (LUNA_VAULT_URL is in luna-config):
+            # the Vault's token for scripts, which opens only the secrets their owner allowed scripts.
+            - name: LUNA_VAULT_TOKEN
+              valueFrom:
+                secretKeyRef: {name: luna-secrets, key: VAULT_SCRIPTS_TOKEN}
+            # Where the world reaches the webhooks (nginx routes only /hooks/).
+            - name: SCRIPTS_PUBLIC_URL
+              value: https://hooks.luna.local
+          securityContext: &containerSecurity
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+      containers:
+        - name: luna-scripts
+          image: luna-scripts:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom: *envFrom
+          env: *env
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {memory: 256Mi}
+          securityContext: *containerSecurity

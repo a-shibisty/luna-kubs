@@ -4,6 +4,7 @@
 !gtr.json
 !gtr.lock
 !luna-keys/
+!luna-events/
 !luna-cli/
 !luna-dashboard/
 !luna-auth/
@@ -11,6 +12,9 @@
 !luna-files/
 !luna-forms/
 !luna-vault/
+!luna-jobs/
+!luna-sandbox/
+!luna-scripts/
 
 # Never: local secrets, build output, generated module files.
 **/.env

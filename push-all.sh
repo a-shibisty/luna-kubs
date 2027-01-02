@@ -14,7 +14,7 @@ set -uo pipefail
 FORK_OWNER=a-shibisty
 UPSTREAM_OWNER=shibisty
 STACK=luna-kubs
-SERVICES=(luna-auth luna-cli luna-dashboard luna-files luna-forms luna-keys luna-pages luna-vault)
+SERVICES=(luna-auth luna-cli luna-dashboard luna-events luna-files luna-forms luna-jobs luna-keys luna-pages luna-sandbox luna-scripts luna-vault)
 APPS=(luna-studio luna-admin)
 
 usage() { sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; }

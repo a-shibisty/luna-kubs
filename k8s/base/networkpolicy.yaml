@@ -16,6 +16,8 @@ spec:
         - podSelector: {matchLabels: {app: luna-files}}
         - podSelector: {matchLabels: {app: luna-forms}}
         - podSelector: {matchLabels: {app: luna-vault}}
+        - podSelector: {matchLabels: {app: luna-jobs}}
+        - podSelector: {matchLabels: {app: luna-scripts}}
       ports:
         - port: 5432
 ---
@@ -48,11 +50,13 @@ spec:
   policyTypes: ["Ingress"]
   ingress:
     - from:
-        # nginx (the public API), the dashboard (the internal API) and luna-pages
-        # (it checks the access tokens of a site's visitors).
+        # nginx (the public API), the dashboard (the internal API), luna-pages
+        # (it checks the access tokens of a site's visitors) and luna-scripts
+        # (the Luna nodes of scripts: users and their data).
         - podSelector: {matchLabels: {app: luna-nginx}}
         - podSelector: {matchLabels: {app: luna-dashboard}}
         - podSelector: {matchLabels: {app: luna-pages}}
+        - podSelector: {matchLabels: {app: luna-scripts}}
       ports:
         - port: 8080
 ---
@@ -66,9 +70,11 @@ spec:
   policyTypes: ["Ingress"]
   ingress:
     - from:
-        # nginx (the public API) and the dashboard (the internal editor API).
+        # nginx (the public API), the dashboard (the internal editor API) and
+        # luna-scripts (the Luna nodes of scripts: content entries, pages).
         - podSelector: {matchLabels: {app: luna-nginx}}
         - podSelector: {matchLabels: {app: luna-dashboard}}
+        - podSelector: {matchLabels: {app: luna-scripts}}
       ports:
         - port: 8080
 ---
@@ -82,11 +88,12 @@ spec:
   policyTypes: ["Ingress"]
   ingress:
     - from:
-        # nginx (the public API), the dashboard (the internal file API) and
-        # luna-forms (the files of submissions).
+        # nginx (the public API), the dashboard (the internal file API),
+        # luna-forms (the files of submissions) and luna-scripts (the Luna nodes).
         - podSelector: {matchLabels: {app: luna-nginx}}
         - podSelector: {matchLabels: {app: luna-dashboard}}
         - podSelector: {matchLabels: {app: luna-forms}}
+        - podSelector: {matchLabels: {app: luna-scripts}}
       ports:
         - port: 8080
 ---
@@ -100,14 +107,16 @@ spec:
   policyTypes: ["Ingress"]
   ingress:
     - from:
-        # nginx (the sites' submissions, the public API) and the dashboard
-        # (the internal forms API).
+        # nginx (the sites' submissions, the public API), the dashboard (the
+        # internal forms API) and luna-scripts (the Luna nodes of scripts).
         - podSelector: {matchLabels: {app: luna-nginx}}
         - podSelector: {matchLabels: {app: luna-dashboard}}
+        - podSelector: {matchLabels: {app: luna-scripts}}
       ports:
         - port: 8080
 ---
-# luna-vault: only the dashboard (the Vault section), never nginx.
+# luna-vault: the dashboard (the Vault section) and luna-scripts (secrets their
+# owner allowed scripts to use), never nginx.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -119,5 +128,63 @@ spec:
   ingress:
     - from:
         - podSelector: {matchLabels: {app: luna-dashboard}}
+        - podSelector: {matchLabels: {app: luna-scripts}}
+      ports:
+        - port: 8080
+---
+# luna-jobs: the dashboard (the queue's pages) and luna-scripts (it adds the
+# jobs), never nginx.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: luna-jobs
+spec:
+  podSelector:
+    matchLabels: {app: luna-jobs}
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector: {matchLabels: {app: luna-dashboard}}
+        - podSelector: {matchLabels: {app: luna-scripts}}
+      ports:
+        - port: 8080
+---
+# luna-sandbox runs other people's code: only luna-scripts may call it, and it
+# may call nothing (not even DNS).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: luna-sandbox
+spec:
+  podSelector:
+    matchLabels: {app: luna-sandbox}
+  policyTypes: ["Ingress", "Egress"]
+  ingress:
+    - from:
+        - podSelector: {matchLabels: {app: luna-scripts}}
+      ports:
+        - port: 8080
+  egress: []
+---
+# luna-scripts: the dashboard (the scripting pages), luna-jobs (it hands the
+# runs over), nginx (the webhooks, /hooks/ only), luna-forms and luna-auth
+# (they report events).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: luna-scripts
+spec:
+  podSelector:
+    matchLabels: {app: luna-scripts}
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector: {matchLabels: {app: luna-dashboard}}
+        - podSelector: {matchLabels: {app: luna-jobs}}
+        - podSelector: {matchLabels: {app: luna-nginx}}
+        - podSelector: {matchLabels: {app: luna-forms}}
+        - podSelector: {matchLabels: {app: luna-auth}}
+        - podSelector: {matchLabels: {app: luna-files}}
+        - podSelector: {matchLabels: {app: luna-pages}}
       ports:
         - port: 8080
