@@ -9,7 +9,7 @@
  *         node dockerhub.mjs alexandershibisty 0.3.1 pages forms     two of them
  *         node dockerhub.mjs alexandershibisty 0.3.1 --build --latest
  *
- * Services: dashboard auth pages files forms nginx mail postgres
+ * Services: dashboard auth pages files forms vault jobs sandbox scripts nginx mail postgres
  *   (postgres is always :18, the PostgreSQL version it is built on).
  *
  *   node dockerhub.mjs <namespace> --readme [service...]   only the repositories' pages

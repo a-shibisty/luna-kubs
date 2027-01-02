@@ -36,17 +36,21 @@ cluster's proxies), `API_DOCS` (`true`: the OpenAPI docs at `/docs`), `DB_DRIVER
 ## Luna
 
 Luna is a platform for applications: accounts and sign-in, API keys, sites made in a
-visual editor, files and forms. Its images:
+visual editor, files, forms, scripts, secrets and mail. Its images:
 
 | Image | |
 | --- | --- |
-| `alexandershibisty/luna-dashboard` | the developer console, API keys, the site editor |
+| `alexandershibisty/luna-dashboard` | the developer console, API keys, the site editor, sharing and teams |
 | `alexandershibisty/luna-auth` | sign-up and sign-in of the applications' users |
 | `alexandershibisty/luna-pages` | the applications' sites (CMS) |
 | `alexandershibisty/luna-files` | files: folders, uploads, public links |
 | `alexandershibisty/luna-forms` | the sites' forms and their submissions |
+| `alexandershibisty/luna-scripts` | scripts: flows of nodes started by webhooks, events and schedules |
+| `alexandershibisty/luna-jobs` | the queue of jobs and the cron schedules |
+| `alexandershibisty/luna-sandbox` | isolated JavaScript for the scripts' Code node |
+| `alexandershibisty/luna-vault` | the applications' secrets, encrypted |
 | `alexandershibisty/luna-nginx` | the edge: TLS and the services' hosts |
 | `alexandershibisty/luna-postgres` | PostgreSQL 18 with TLS and the services' databases |
-| `alexandershibisty/luna-mail` | postfix + dovecot |
+| `alexandershibisty/luna-mail` | postfix, dovecot and rspamd; the projects' mailboxes |
 
 Source: https://github.com/shibisty/luna-kubs (the stack) · https://github.com/shibisty/luna-pages

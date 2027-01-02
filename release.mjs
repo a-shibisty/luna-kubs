@@ -17,7 +17,8 @@
  *   k8s/do/kustomization.yaml   the DigitalOcean registry and every image's tag
  *   k8s/do/settings.env         DASHBOARD_HOST, AUTH_HOST for the smoke check
  *   ../luna-studio/package.json, ../gtr-registry/k8s/do/kustomization.yaml   their versions
- *   DOCKERHUB_NAMESPACE (or --hub <namespace>)   Docker Hub; without it the step is passed by
+ *   docker/hub/NAMESPACE (or --hub <namespace>, DOCKERHUB_NAMESPACE)   Docker Hub's namespace
+ *   DOCKERHUB_TOKEN                                 with it the repositories' pages are updated too
  *
  * Before: docker is running, `docker login`, `doctl auth init`, `npm login`,
  * kubectl points at the DigitalOcean cluster (the check step looks at all of
@@ -60,7 +61,8 @@ const studio = JSON.parse(read(join(near('luna-studio'), 'package.json')) || '{}
 const registryTag = (read(join(near('gtr-registry'), 'k8s', 'do', 'kustomization.yaml')).match(/newTag:\s*"?([\w.]+)"?/) || [])[1];
 if (!studio.version) die(`${near('luna-studio')} has no package.json with a version`);
 if (!registryTag) die(`${near('gtr-registry')}/k8s/do/kustomization.yaml names no image tag`);
-const hub = value('hub') || process.env.DOCKERHUB_NAMESPACE || '';
+// Docker Hub: --hub, DOCKERHUB_NAMESPACE, or the namespace the repositories' pages are written for.
+const hub = value('hub') || process.env.DOCKERHUB_NAMESPACE || read(join(ROOT, 'docker', 'hub', 'NAMESPACE')).trim();
 const initdb = join('postgres', 'docker-entrypoint-initdb.d', '10-luna.sh');
 const bat = (p) => (WIN ? p.replace(/\//g, '\\') : null);
 
@@ -101,7 +103,12 @@ const STEPS = [
     [ROOT, 'doctl registry login'],
     ...[...byVersion].map(([version, services]) => [ROOT, WIN ? `${bat('k8s/do/push.bat')} ${registry} ${version} ${services.join(' ')}` : null, { windowsOnly: `k8s/do/push.bat ${registry} ${version} ${services.join(' ')}` }]),
   ] },
-  { id: 'hub', what: hub ? `the same images to Docker Hub (${hub})` : 'Docker Hub: passed by (no --hub <namespace>, no DOCKERHUB_NAMESPACE)', run: () => (hub ? [...byVersion].map(([version, services]) => [ROOT, `node dockerhub.mjs ${hub} ${version} ${services.join(' ')} --latest`]) : []) },
+  { id: 'hub', what: hub ? `the same images to Docker Hub (${hub}), every service with its version and :latest; the repositories' pages with DOCKERHUB_TOKEN` : 'Docker Hub: passed by (no --hub <namespace>, no DOCKERHUB_NAMESPACE, no docker/hub/NAMESPACE)', run: () => (hub ? [
+    ...[...byVersion].map(([version, services]) => [ROOT, `node dockerhub.mjs ${hub} ${version} ${services.join(' ')} --latest`]),
+    [ROOT, `node dockerhub.mjs ${hub} 18 postgres`],
+    // The descriptions and overviews (docker/hub/*.md) need a personal access token; without it the images are still pushed.
+    ...(process.env.DOCKERHUB_TOKEN ? [[ROOT, `node dockerhub.mjs ${hub} --readme`]] : []),
+  ] : []) },
   { id: 'deploy', what: 'the cluster: apply, databases of new services, wait until everything is up', run: () => [
     [ROOT, 'kubectl config current-context', { check: (out) => (/minikube|docker-desktop/i.test(out) ? 'kubectl points at a local cluster, not at DigitalOcean' : '') }],
     [ROOT, 'kubectl apply -k k8s/do'],
