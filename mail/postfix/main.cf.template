@@ -33,6 +33,16 @@ smtpd_sasl_path = private/auth
 smtpd_sasl_auth_enable = yes
 smtpd_relay_restrictions = permit_sasl_authenticated, permit_mynetworks, reject_unauth_destination
 
+# How much a logged-in sender may send: luna-mail-api counts every letter of
+# a login against the sender's mailbox (api/limit.go; MAIL_SEND_LIMIT_HOUR,
+# MAIL_SEND_LIMIT_DAY recipients) and puts the letter off with 450 when the
+# mailbox is over it. Mail coming in has no login and is not counted. If the
+# API does not answer, letters go as before.
+smtpd_end_of_data_restrictions = check_policy_service inet:127.0.0.1:10031
+smtpd_policy_service_default_action = DUNNO
+smtpd_policy_service_timeout = 10s
+smtpd_policy_service_try_limit = 1
+
 mailbox_size_limit = 0
 recipient_delimiter = +
 

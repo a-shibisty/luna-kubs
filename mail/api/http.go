@@ -33,7 +33,9 @@ type Server struct {
 	SystemFrom string
 	// Sendmail hands a letter to the mail server (Sendmail by default).
 	Sendmail func(ctx context.Context, from string, rcpt []string, letter []byte) error
-	Log      *slog.Logger
+	// Limit is how much a mailbox may send (nil: as much as it likes).
+	Limit *Limiter
+	Log   *slog.Logger
 
 	unseenMu sync.Mutex
 	unseenOf map[string]unseenCount // mailbox → its unread count, while the mailbox looks the same

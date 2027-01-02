@@ -645,6 +645,10 @@ services:
       # ("A letter came" triggers), with its events token.
       - MAIL_EVENTS_URL=http://luna-scripts:8080
       - MAIL_EVENTS_TOKEN=${SCRIPTS_EVENTS_TOKEN:-}
+      # How many recipients a mailbox may send to in an hour and in a day
+      # (through the mail API and the submission port alike; 0: no limit).
+      - MAIL_SEND_LIMIT_HOUR=${MAIL_SEND_LIMIT_HOUR:-100}
+      - MAIL_SEND_LIMIT_DAY=${MAIL_SEND_LIMIT_DAY:-500}
     volumes:
       - mail_data:/var/mail/vhosts
       - certbot_conf:/etc/letsencrypt:ro

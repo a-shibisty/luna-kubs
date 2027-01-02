@@ -278,6 +278,18 @@ func (s *Server) keep(ctx context.Context, user, folder string, b *built, flags 
 	return uid, nil
 }
 
+// maySend counts the letter against the mailbox's sending limit; over it,
+// the answer is 429 with Retry-After.
+func (s *Server) maySend(w http.ResponseWriter, mailbox string, recipients int) error {
+	ok, wait := s.Limit.Take(mailbox, recipients)
+	if ok {
+		return nil
+	}
+	s.Log.Warn("a letter was not sent: the mailbox has sent as much as it may", "mailbox", mailbox, "recipients", recipients, "wait", wait.Round(time.Second).String())
+	w.Header().Set("Retry-After", strconv.Itoa(int(wait.Seconds())+1))
+	return refuse(http.StatusTooManyRequests, "sending_limit", "This mailbox has sent as many letters as it may for now; try again in "+waitWords(wait)+".")
+}
+
 // send sends a letter from the mailbox and keeps it in Sent.
 func (s *Server) send(w http.ResponseWriter, r *http.Request) error {
 	user, err := s.user(r)
@@ -290,6 +302,9 @@ func (s *Server) send(w http.ResponseWriter, r *http.Request) error {
 	}
 	b, err := o.build(user, s.Store.Domain, time.Now(), false)
 	if err != nil {
+		return err
+	}
+	if err := s.maySend(w, user, len(b.rcpt)); err != nil {
 		return err
 	}
 	if err := s.Sendmail(r.Context(), user, b.rcpt, b.wire); err != nil {
@@ -391,6 +406,9 @@ func (s *Server) system(w http.ResponseWriter, r *http.Request) error {
 	o.Auto, o.Bcc, o.Answers, o.Draft = true, nil, nil, 0
 	b, err := o.build(s.SystemFrom, s.Store.Domain, time.Now(), false)
 	if err != nil {
+		return err
+	}
+	if err := s.maySend(w, s.SystemFrom, len(b.rcpt)); err != nil {
 		return err
 	}
 	if err := s.Sendmail(r.Context(), s.SystemFrom, b.rcpt, b.wire); err != nil {

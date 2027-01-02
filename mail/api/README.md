@@ -22,6 +22,9 @@ reachable through the API.
 | `MAIL_API_STATE` | `$MAIL_ROOT/.luna` | the lists of mailboxes (below) |
 | `MAIL_EVENTS_URL`, `MAIL_EVENTS_TOKEN`, `MAIL_EVENTS_POLL` | empty, empty, `5s` | where new letters are reported (luna-scripts and its events token); empty: they are not |
 | `MAIL_RESERVED` | `$MAIL_USERNAME`, postmaster, abuse, … | names that are not for projects |
+| `MAIL_SEND_LIMIT_HOUR`, `MAIL_SEND_LIMIT_DAY` | `100`, `500` | recipients a mailbox may send to in an hour and in a day; `0`: no limit |
+| `MAIL_SEND_LIMIT_SYSTEM_TIMES` | `10` | how many times as much the server's own mailbox (`MAIL_USERNAME`) may send |
+| `MAIL_POLICY_ADDR` | `127.0.0.1:10031` | where Postfix asks about a logged-in sender's letter; `off`: it does not listen |
 
 ## New letters are told to luna-scripts
 
@@ -35,6 +38,18 @@ that were in the mailboxes before the first start are not news; a mailbox made l
 first letter. Telling about a letter does not mark it read. A letter sent with `auto` carries
 `X-Luna-Depth` (the `depth` of the script's run); a received letter with that header starts scripts one
 level deeper.
+
+## The sending limit
+
+A mailbox sends to `MAIL_SEND_LIMIT_HOUR` recipients an hour and `MAIL_SEND_LIMIT_DAY` a day at most,
+whichever way the letters leave: `POST …/send` and `POST /system/send` here (over the limit: `429`,
+code `sending_limit`, with `Retry-After`), and the submission port after a login — Postfix asks this
+service about every such letter (`smtpd_end_of_data_restrictions`, Postfix's policy protocol on
+`MAIL_POLICY_ADDR`) and answers the client `450 4.7.1` when the mailbox is over it. The server's own
+mailbox, which Luna's letters to everyone's users go through, may send `MAIL_SEND_LIMIT_SYSTEM_TIMES`
+as much. A letter into an empty hour always goes. Mail coming in is not counted. A stolen password
+or a script gone wrong then sends a handful of letters, not a flood. The counts are in memory: a
+restart forgets them. The limit works with `MAIL_API_TOKENS` empty too.
 
 ## What it keeps
 
