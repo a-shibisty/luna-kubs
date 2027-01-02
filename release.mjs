@@ -78,15 +78,16 @@ const STEPS = [
     [ROOT, 'docker compose build'],
   ] },
   { id: 'git', what: 'push: the submodules, this repository, luna-studio (with its tag), blueprintsjs, gtr-registry', run: () => [
-    // New submodules have no upstream branch yet; repos.mjs pushes the rest, submodules first.
+    // New submodules have no upstream branch yet (their repositories must exist on GitHub: an empty one is enough);
+    // repos.mjs pushes the rest, submodules first. -u: a branch that was never pushed from here gets its upstream.
     [join(ROOT, 'luna-events'), 'git push -u origin HEAD'],
     [join(ROOT, 'luna-vault'), 'git push -u origin HEAD'],
     [ROOT, 'node repos.mjs push'],
     ...(studio.version ? [[near('luna-studio'), `git tag v${studio.version}`, { ok: 'the tag is there already' }]] : []),
-    [near('luna-studio'), 'git push'],
+    [near('luna-studio'), 'git push -u origin HEAD'],
     [near('luna-studio'), 'git push --tags'],
-    [near('blueprintsjs-mono'), 'git push'],
-    [near('gtr-registry'), 'git push'],
+    [near('blueprintsjs-mono'), 'git push -u origin HEAD'],
+    [near('gtr-registry'), 'git push -u origin HEAD'],
   ] },
   { id: 'npm', what: `npm: the @blueprintsjs packages that are new (checks and build first), luna-studio ${studio.version || ''}`, run: () => [
     [near('blueprintsjs-mono'), 'npm run release'],
